@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0b0f">
+<title>SmartTube ویندوز — از Render</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Tahoma, Arial, sans-serif; background:#0b0b0f; color:#fff; }
+  header {
+    position: sticky; top:0; z-index:10; background:#12121acc; backdrop-filter: blur(8px);
+    border-bottom:1px solid #26262e; padding:12px 16px;
+    display:flex; gap:12px; align-items:center; flex-wrap:wrap;
+  }
+  .logo { font-weight:800; font-size:19px; white-space:nowrap; }
+  .logo span { color:#ff3355; }
+  .search { flex:1; display:flex; gap:8px; min-width:220px; }
+  .search input { flex:1; background:#1b1b22; border:1px solid #33333f; color:#fff; border-radius:12px; padding:11px 14px; font-size:15px; }
+  button { border:0; border-radius:12px; padding:11px 16px; background:#ff3355; color:#fff; font-weight:700; cursor:pointer; font-size:14px; }
+  button.ghost { background:#23232c; color:#ddd; font-weight:400; }
+  button:active { transform:scale(.98); }
+  main { max-width:1180px; margin:0 auto; padding:16px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; margin:4px 0 14px; }
+  .chip { background:#1d1d26; color:#ccc; border:1px solid #2e2e3a; border-radius:999px; padding:7px 14px; font-size:13px; }
+  .settings { background:#14141b; border:1px solid #26262e; border-radius:16px; padding:14px 16px; margin-bottom:16px; display:none; }
+  .settings.open { display:block; }
+  .settings label { display:block; font-size:13px; color:#bbb; margin-bottom:7px; }
+  .settings .row { display:flex; gap:8px; }
+  .settings input { flex:1; background:#0e0e13; border:1px solid #33333f; color:#fff; border-radius:10px; padding:10px 12px; direction:ltr; text-align:left; min-width:0; }
+  .hint { font-size:12.5px; color:#999; line-height:1.8; margin-top:8px; }
+  #status { min-height:24px; color:#9db4ff; font-size:13.5px; margin:2px 0 10px; }
+  #status.err { color:#ff8a8a; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:16px; }
+  .card { background:#14141a; border:1px solid #24242e; border-radius:16px; overflow:hidden; cursor:pointer; text-align:right; padding:0; color:#fff; }
+  .card:hover { border-color:#3d3d4d; }
+  .thumb { aspect-ratio:16/9; background:linear-gradient(135deg,#33101b,#111); position:relative; }
+  .thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+  .dur { position:absolute; bottom:8px; left:8px; background:#000c; padding:2px 8px; border-radius:8px; font-size:12px; direction:ltr; }
+  .fav { position:absolute; top:8px; right:8px; background:#000a; border-radius:999px; width:34px; height:34px; display:grid; place-items:center; font-size:16px; padding:0; }
+  .meta { padding:11px 12px 13px; }
+  .meta b { display:block; font-size:14px; line-height:1.6; font-weight:600; }
+  .meta small { color:#999; font-size:12px; }
+  #watch { display:none; }
+  #watch.open { display:block; }
+  video { width:100%; max-height:70vh; background:#000; border-radius:16px; border:1px solid #26262e; }
+  #watch h2 { font-size:18px; line-height:1.7; margin:14px 2px 4px; }
+  #watch .sub { color:#999; font-size:13px; margin-bottom:16px; }
+  .empty { text-align:center; color:#888; padding:44px 16px; line-height:2; font-size:15px; }
+  kbd { background:#222; border:1px solid #444; border-bottom-width:2px; border-radius:6px; padding:1px 7px; font-family:inherit; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">▶ Smart<span>Tube</span> ویندوز</div>
+  <form class="search" id="searchForm">
+    <input id="q" type="search" placeholder="جستجو در یوتیوب…" autocomplete="off">
+    <button type="submit">جستجو</button>
+  </form>
+  <button class="ghost" id="settingsBtn" type="button">⚙ سرور Render</button>
+  <button class="ghost" id="favBtn" type="button">★ علاقه‌مندی‌ها</button>
+</header>
+
+<main>
+  <section class="settings" id="settingsBox">
+    <label for="serverUrl">آدرس سرور واسطه روی Render (مثلاً https://my-app.onrender.com)</label>
+    <div class="row">
+      <input id="serverUrl" type="url" placeholder="https://....onrender.com">
+      <button id="saveServer" type="button">ذخیره</button>
+    </div>
+    <div class="hint">
+      برنامه اول از این سرور Render می‌خواند؛ اگر خالی باشد یا خطا بدهد، مستقیم از یک اینستنس عمومی Piped امتحان می‌کند.
+      سرور رایگان Render بعد از ۱۵ دقیقه بی‌کاری می‌خوابد و اولین جستجو حدود یک دقیقه طول می‌کشد.
+    </div>
+  </section>
+
+  <div class="chips" id="chips"></div>
+  <div id="status"></div>
+
+  <section id="watch">
+    <button class="ghost" id="backBtn" type="button">← برگشت به فیلم‌ها</button>
+    <div style="height:12px"></div>
+    <video id="player" controls autoplay playsinline></video>
+    <h2 id="watchTitle"></h2>
+    <div class="sub" id="watchSub"></div>
+  </section>
+
+  <section id="home">
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty">
+      یک کلمه در کادر بالا جستجو کن؛ فیلم‌ها داخل همین برنامه پخش می‌شن.<br>
+      راهنما: <kbd>Enter</kbd> جستجو &nbsp;•&nbsp; ★ یعنی علاقه‌مندی
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+var DIRECT_PIPED = "https://api.piped.private.coffee";
+var grid = document.getElementById("grid");
+var emptyBox = document.getElementById("empty");
+var statusBox = document.getElementById("status");
+var watchBox = document.getElementById("watch");
+var homeBox = document.getElementById("home");
+var player = document.getElementById("player");
+var currentItems = [];
+var showFavsOnly = false;
+
+function getServer() {
+  try { return (localStorage.getItem("stwr_server") || "").replace(/\/$/, ""); }
+  catch (e) { return ""; }
+}
+function setStatus(text, isErr) {
+  statusBox.textContent = text || "";
+  statusBox.className = isErr ? "err" : "";
+}
+function fmtDuration(s) {
+  if (s == null || isNaN(s)) return "";
+  s = Math.round(s);
+  var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  function p(n) { return String(n).padStart(2, "0"); }
+  return h > 0 ? h + ":" + p(m) + ":" + p(sec) : m + ":" + p(sec);
+}
+function fmtViews(v) {
+  if (v == null) return "";
+  if (v >= 1000000) return (v / 1000000).toFixed(1) + " میلیون بازدید";
+  if (v >= 1000) return (v / 1000).toFixed(1) + " هزار بازدید";
+  return v + " بازدید";
+}
+function getFavs() {
+  try { return JSON.parse(localStorage.getItem("stwr_favs") || "[]"); }
+  catch (e) { return []; }
+}
+function toggleFav(id) {
+  var favs = getFavs();
+  var i = favs.indexOf(id);
+  if (i >= 0) favs.splice(i, 1); else favs.unshift(id);
+  try { localStorage.setItem("stwr_favs", JSON.stringify(favs)); } catch (e) {}
+  renderGrid(currentItems);
+}
+
+async function fetchJson(url, retries) {
+  retries = retries || 0;
+  var res = await fetch(url);
+  var text = await res.text();
+  try {
+    var data = JSON.parse(text);
+    if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+    return data;
+  } catch (e) {
+    // سرور رایگان Render موقع بیدار شدن به‌جای JSON صفحه «در حال راه‌اندازی» می‌دهد؛ چند بار صبر و تکرار کن
+    if (retries < 2 && res.status < 500) {
+      await new Promise(function (r) { setTimeout(r, 20000); });
+      return fetchJson(url, retries + 1);
+    }
+    throw e instanceof SyntaxError ? new Error("پاسخ سرور معتبر نبود (شاید Render در حال بیدار شدن است)") : e;
+  }
+}
+
+function normalizeSearch(data, kind) {
+  if (kind === "server") {
+    return (data.items || []).map(function (it) {
+      return { id: it.id, title: it.title, thumbnail: it.thumbnail, uploader: it.uploader, views: it.views, duration: it.duration };
+    });
+  }
+  // Piped مستقیم
+  return (data.items || [])
+    .filter(function (it) { return it.type === "stream"; })
+    .map(function (it) {
+      var m = String(it.url || "").match(/v=([A-Za-z0-9_-]{11})/);
+      return {
+        id: m ? m[1] : null, title: it.title, thumbnail: it.thumbnail,
+        uploader: it.uploaderName, views: it.views, duration: it.duration
+      };
+    })
+    .filter(function (it) { return it.id; });
+}
+
+async function apiSearch(q) {
+  var server = getServer();
+  var errors = [];
+  if (server) {
+    try {
+      var d = await fetchJson(server + "/api/search?q=" + encodeURIComponent(q), 2);
+      var items = normalizeSearch(d, "server");
+      if (items.length) return { items: items, source: "سرور Render تو: " + server };
+    } catch (e) { errors.push("Render: " + e.message); }
+  }
+  try {
+    var d2 = await fetchJson(DIRECT_PIPED + "/search?q=" + encodeURIComponent(q) + "&filter=videos");
+    var items2 = normalizeSearch(d2, "piped");
+    if (items2.length) return { items: items2, source: "اینستنس عمومی Piped" };
+  } catch (e) { errors.push("Piped: " + e.message); }
+  throw new Error("جستجو جواب نداد (" + errors.join(" | ") + "). اگر سرور Render تازه ساخته شده، دفعه اول حدود یک دقیقه صبر کن و دوباره بزن.");
+}
+
+function pickStream(data) {
+  if (data.streamUrl) return data.streamUrl; // پاسخ سرور Render ما
+  var vids = (data.videoStreams || []).filter(function (s) {
+    return s.url && s.mimeType && s.mimeType.indexOf("mp4") >= 0;
+  });
+  function score(s) { var m = String(s.quality || "").match(/(\d+)p/); return m ? +m[1] : 0; }
+  vids.sort(function (a, b) { return score(b) - score(a); });
+  var chosen = vids.find(function (s) { return score(s) <= 720; }) || vids[0];
+  return chosen ? chosen.url : null;
+}
+
+async function apiVideo(id) {
+  var server = getServer();
+  if (server) {
+    try {
+      var d = await fetchJson(server + "/api/video/" + id, 2);
+      var url = pickStream(d);
+      if (url) return { streamUrl: url, title: d.title, uploader: d.uploader, views: d.views };
+    } catch (e) { /* می‌افتیم روی مستقیم */ }
+  }
+  var d2 = await fetchJson(DIRECT_PIPED + "/streams/" + id);
+  var url2 = pickStream(d2);
+  if (!url2) throw new Error("استریم پخش‌پذیر پیدا نشد. یوتیوب گاهی آی‌پی این سرورها را موقت بلاک می‌کند.");
+  return { streamUrl: url2, title: d2.title, uploader: d2.uploader, views: d2.views };
+}
+
+function renderGrid(items) {
+  grid.innerHTML = "";
+  var favs = getFavs();
+  var list = showFavsOnly ? items.filter(function (it) { return favs.indexOf(it.id) >= 0; }) : items;
+  if (!list.length) {
+    emptyBox.style.display = showFavsOnly ? "block" : "none";
+    emptyBox.innerHTML = showFavsOnly ? "هنوز فیلمی را با ★ ستاره‌دار نکرده‌ای." : "نتیجه‌ای پیدا نشد.";
+    return;
+  }
+  emptyBox.style.display = "none";
+  list.forEach(function (it) {
+    var card = document.createElement("button");
+    card.className = "card";
+    card.type = "button";
+    var isFav = favs.indexOf(it.id) >= 0;
+    var dur = fmtDuration(it.duration);
+    card.innerHTML =
+      '<div class="thumb">' +
+        '<img alt="" loading="lazy" src="' + it.thumbnail + '" onerror="this.style.display=\'none\'">' +
+        (dur ? '<span class="dur">' + dur + "</span>" : "") +
+        '<span class="fav" data-fav="' + it.id + '">' + (isFav ? "★" : "☆") + "</span>" +
+      "</div>" +
+      '<div class="meta"><b></b><small></small></div>';
+    card.querySelector("b").textContent = it.title || "";
+    card.querySelector("small").textContent = [it.uploader || "", fmtViews(it.views)].filter(Boolean).join(" • ");
+    card.addEventListener("click", function (e) {
+      if (e.target && e.target.dataset && e.target.dataset.fav) { toggleFav(it.id); return; }
+      openVideo(it);
+    });
+    grid.appendChild(card);
+  });
+}
+
+async function openVideo(item) {
+  watchBox.classList.add("open");
+  homeBox.style.display = "none";
+  document.getElementById("watchTitle").textContent = item.title || "";
+  document.getElementById("watchSub").textContent = [item.uploader || "", fmtViews(item.views)].filter(Boolean).join(" • ");
+  setStatus("در حال گرفتن استریم از سرور واسطه… (سرور Render اگر خواب باشد حدود یک دقیقه طول می‌کشد)");
+  try {
+    var v = await apiVideo(item.id);
+    player.src = v.streamUrl;
+    if (v.title) document.getElementById("watchTitle").textContent = v.title;
+    setStatus("در حال پخش داخل برنامه");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (e) {
+    setStatus("خطا: " + e.message, true);
+  }
+}
+
+async function doSearch(q) {
+  if (!q.trim()) return;
+  showFavsOnly = false;
+  watchBox.classList.remove("open");
+  homeBox.style.display = "";
+  setStatus("در حال جستجو… اگر سرور Render خواب باشد تا یک دقیقه صبر کن.");
+  try {
+    var r = await apiSearch(q);
+    currentItems = r.items;
+    renderGrid(r.items);
+    setStatus(r.items.length + " فیلم پیدا شد — منبع: " + r.source);
+  } catch (e) {
+    setStatus(e.message, true);
+  }
+}
+
+document.getElementById("searchForm").addEventListener("submit", function (e) {
+  e.preventDefault();
+  doSearch(document.getElementById("q").value);
+});
+document.getElementById("backBtn").addEventListener("click", function () {
+  player.pause();
+  player.removeAttribute("src");
+  player.load();
+  watchBox.classList.remove("open");
+  homeBox.style.display = "";
+  setStatus("");
+});
+document.getElementById("settingsBtn").addEventListener("click", function () {
+  document.getElementById("settingsBox").classList.toggle("open");
+  document.getElementById("serverUrl").value = getServer();
+});
+document.getElementById("saveServer").addEventListener("click", function () {
+  var v = document.getElementById("serverUrl").value.trim().replace(/\/$/, "");
+  try { localStorage.setItem("stwr_server", v); } catch (e) {}
+  setStatus(v ? "سرور Render ذخیره شد: " + v : "سرور حذف شد؛ حالت مستقیم فعال است.");
+});
+document.getElementById("favBtn").addEventListener("click", function () {
+  showFavsOnly = !showFavsOnly;
+  watchBox.classList.remove("open");
+  homeBox.style.display = "";
+  renderGrid(currentItems);
+  setStatus(showFavsOnly ? "نمایش علاقه‌مندی‌ها" : "");
+});
+
+["موزیک", "اخبار ایران", "documentary nature 4k", "فیلم سینمایی", "آموزش برنامه نویسی"].forEach(function (t) {
+  var c = document.createElement("button");
+  c.className = "chip";
+  c.type = "button";
+  c.textContent = t;
+  c.addEventListener("click", function () {
+    document.getElementById("q").value = t;
+    doSearch(t);
+  });
+  document.getElementById("chips").appendChild(c);
+});
+
+// اگر از قبل سروری ذخیره شده بود، وضعیت را نشان بده
+var saved = getServer();
+if (saved) setStatus("سرور Render فعال است: " + saved);
+</script>
+</body>
+</html>

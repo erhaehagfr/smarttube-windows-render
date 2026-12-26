@@ -1,0 +1,15 @@
+# Blueprint برای دیپلوی روی Render — از ریشه ریپو روی Render ایمپورتش کن
+services:
+  - type: web
+    name: smarttube-windows-render
+    env: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: PIPED_INSTANCES
+        # اگر اینستنس پیش‌فرض کار نکرد، چند اینستنس Piped دیگر را با کاما بگذار
+        value: https://api.piped.private.coffee,https://pipedapi.kavin.rocks,https://pipedapi.reallyaweso.me
+      - key: INVIDIOUS_INSTANCES
+        value: https://yt.chocolatemoo53.com,https://inv.nadeko.net
